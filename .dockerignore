@@ -1,0 +1,16 @@
+.env
+.venv/
+.uv-cache/
+__pycache__/
+*.py[cod]
+*.db
+.git/
+.agents/
+.codex/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+ollama/
+qdrant_storage/
+models/
+data/

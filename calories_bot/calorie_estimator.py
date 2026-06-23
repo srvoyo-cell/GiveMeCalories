@@ -1,0 +1,364 @@
+import base64
+import json
+from typing import Any, cast
+
+from openai import AsyncOpenAI
+
+from calories_bot.database import ProductRow
+from calories_bot.product_search import product_to_document
+
+
+class CalorieEstimator:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        base_url: str | None = None,
+    ) -> None:
+        self._model = model
+        self._client = AsyncOpenAI(
+            api_key=api_key,
+            base_url=base_url or None,
+        )
+
+    async def estimate_by_photo(
+        self,
+        image_bytes: bytes,
+        user_food_details: str | None = None,
+        user_products: list[ProductRow] | None = None,
+    ) -> dict[str, Any]:
+        image_data_url = _encode_image_to_data_url(image_bytes)
+        prompt = _build_photo_prompt(user_food_details, user_products)
+
+        return await self._request_estimate(
+            [
+                {
+                    "type": "input_text",
+                    "text": prompt,
+                },
+                {
+                    "type": "input_image",
+                    "image_url": image_data_url,
+                },
+            ]
+        )
+
+    async def estimate_by_text(
+        self,
+        food_description: str,
+        user_products: list[ProductRow] | None = None,
+    ) -> dict[str, Any]:
+        return await self._request_estimate(
+            [
+                {
+                    "type": "input_text",
+                    "text": _build_text_prompt(food_description, user_products),
+                },
+            ]
+        )
+
+    async def parse_user_product(self, product_description: str) -> dict[str, Any]:
+        response = await self._client.responses.create(
+            model=self._model,
+            input=cast(
+                Any,
+                [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "input_text",
+                                "text": _build_product_parse_prompt(product_description),
+                            }
+                        ],
+                    }
+                ],
+            ),
+            text=cast(Any, _PRODUCT_RESPONSE_FORMAT),
+            temperature=0.1,
+            max_output_tokens=400,
+        )
+
+        text = response.output_text
+
+        if not text:
+            raise RuntimeError("Модель вернула пустой ответ")
+
+        data = json.loads(text)
+
+        return {
+            "name": str(data["name"]),
+            "serving": str(data["serving"]),
+            "calories": int(data["calories"]),
+            "proteins": int(data["proteins"]),
+            "fats": int(data["fats"]),
+            "carbs": int(data["carbs"]),
+            "aliases": str(data["aliases"]).strip() or None,
+            "notes": str(data["notes"]).strip() or None,
+        }
+
+    async def _request_estimate(self, content: list[dict[str, str]]) -> dict[str, Any]:
+        response = await self._client.responses.create(
+            model=self._model,
+            input=cast(
+                Any,
+                [
+                    {
+                        "role": "user",
+                        "content": content,
+                    }
+                ],
+            ),
+            text=cast(Any, _NUTRITION_RESPONSE_FORMAT),
+            temperature=0.1,
+            max_output_tokens=500,
+        )
+
+        text = response.output_text
+
+        if not text:
+            raise RuntimeError("Модель вернула пустой ответ")
+
+        data = json.loads(text)
+
+        return {
+            "dish_name": str(data["dish_name"]),
+            "calories": int(data["calories"]),
+            "proteins": int(data["proteins"]),
+            "fats": int(data["fats"]),
+            "carbs": int(data["carbs"]),
+            "description": str(data["description"]),
+            "confidence": str(data["confidence"]),
+        }
+
+
+def _encode_image_to_data_url(image_bytes: bytes, mime_type: str = "image/jpeg") -> str:
+    encoded = base64.b64encode(image_bytes).decode("utf-8")
+    return f"data:{mime_type};base64,{encoded}"
+
+
+def _build_photo_prompt(
+    user_food_details: str | None,
+    user_products: list[ProductRow] | None,
+) -> str:
+    prompt_parts = [_PHOTO_NUTRITION_ESTIMATE_PROMPT]
+    user_products_context = _format_user_products_context(user_products)
+
+    if user_products_context:
+        prompt_parts.append(user_products_context)
+
+    if user_food_details:
+        prompt_parts.append(
+            f"""
+Данные от пользователя о блюде:
+{user_food_details.strip()}
+""".strip()
+        )
+
+    return "\n\n".join(prompt_parts)
+
+
+def _build_text_prompt(
+    food_description: str,
+    user_products: list[ProductRow] | None,
+) -> str:
+    prompt_parts = [_TEXT_NUTRITION_ESTIMATE_PROMPT]
+    user_products_context = _format_user_products_context(user_products)
+
+    if user_products_context:
+        prompt_parts.append(user_products_context)
+
+    prompt_parts.append(
+        f"""
+Описание еды от пользователя:
+{food_description.strip()}
+""".strip()
+    )
+
+    return "\n\n".join(prompt_parts)
+
+
+def _build_product_parse_prompt(product_description: str) -> str:
+    return f"""
+Ты извлекаешь описание личного продукта пользователя в структурированный JSON.
+
+Нужно сохранить КБЖУ ровно для той порции или единицы, которую указал пользователь.
+Если пользователь написал "на 100 мл", serving должен быть "100 мл".
+Если пользователь написал "1 порция 30 г", serving должен быть "1 порция 30 г".
+
+Правила:
+- name: понятное название продукта на русском.
+- serving: порция или единица, к которой относятся КБЖУ.
+- calories, proteins, fats, carbs: только числа, округли до целого при необходимости.
+- aliases: короткие варианты, по которым пользователь может назвать продукт.
+- notes: бренд, вкус, жирность, упаковка или пустая строка.
+- Не пересчитывай КБЖУ на другую порцию.
+
+Описание продукта от пользователя:
+{product_description.strip()}
+""".strip()
+
+
+def _format_user_products_context(user_products: list[ProductRow] | None) -> str:
+    if not user_products:
+        return ""
+
+    product_lines = []
+
+    for index, product in enumerate(user_products, start=1):
+        product_lines.append(f"{index}. ID {product['id']}\n{product_to_document(product)}")
+
+    return f"""
+Личные продукты пользователя, найденные по его базе:
+{chr(10).join(product_lines)}
+
+Если описание пользователя совпадает с личным продуктом, используй эти КБЖУ как более точный источник, чем общие знания.
+Если количество отличается от serving, аккуратно пересчитай пропорционально.
+Если личный продукт явно не подходит, игнорируй его.
+""".strip()
+
+
+_NUTRITION_RESPONSE_FORMAT = {
+    "format": {
+        "type": "json_schema",
+        "name": "nutrition_estimate",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "dish_name": {
+                    "type": "string",
+                    "description": "Название блюда на русском языке.",
+                },
+                "calories": {
+                    "type": "integer",
+                    "description": "Оценка калорийности всего блюда.",
+                },
+                "proteins": {
+                    "type": "integer",
+                    "description": "Оценка белков в граммах для всего блюда.",
+                },
+                "fats": {
+                    "type": "integer",
+                    "description": "Оценка жиров в граммах для всего блюда.",
+                },
+                "carbs": {
+                    "type": "integer",
+                    "description": "Оценка углеводов в граммах для всего блюда.",
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Краткое объяснение оценки КБЖУ.",
+                },
+                "confidence": {
+                    "type": "string",
+                    "enum": ["low", "medium", "high"],
+                    "description": "Уверенность в оценке.",
+                },
+            },
+            "required": [
+                "dish_name",
+                "calories",
+                "proteins",
+                "fats",
+                "carbs",
+                "description",
+                "confidence",
+            ],
+        },
+    }
+}
+
+
+_PRODUCT_RESPONSE_FORMAT = {
+    "format": {
+        "type": "json_schema",
+        "name": "user_product",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Название продукта на русском языке.",
+                },
+                "serving": {
+                    "type": "string",
+                    "description": "Порция или единица, к которой относятся КБЖУ.",
+                },
+                "calories": {
+                    "type": "integer",
+                    "description": "Калории на указанную порцию.",
+                },
+                "proteins": {
+                    "type": "integer",
+                    "description": "Белки в граммах на указанную порцию.",
+                },
+                "fats": {
+                    "type": "integer",
+                    "description": "Жиры в граммах на указанную порцию.",
+                },
+                "carbs": {
+                    "type": "integer",
+                    "description": "Углеводы в граммах на указанную порцию.",
+                },
+                "aliases": {
+                    "type": "string",
+                    "description": "Короткие варианты названия через запятую.",
+                },
+                "notes": {
+                    "type": "string",
+                    "description": "Бренд, вкус, жирность или другие детали.",
+                },
+            },
+            "required": [
+                "name",
+                "serving",
+                "calories",
+                "proteins",
+                "fats",
+                "carbs",
+                "aliases",
+                "notes",
+            ],
+        },
+    }
+}
+
+
+_PHOTO_NUTRITION_ESTIMATE_PROMPT = """
+Ты анализируешь фото блюда и оцениваешь КБЖУ.
+
+Твоя задача:
+1. Определи, что примерно изображено на фото.
+2. Оцени калории, белки, жиры и углеводы для всего блюда на фото.
+3. Верни структурированный JSON по заданной схеме.
+
+Правила:
+- calories, proteins, fats и carbs - только целые числа.
+- proteins, fats и carbs указывай в граммах.
+- Если блюдо видно плохо, все равно дай примерную оценку.
+- Если пользователь указал вес, состав, способ приготовления или упаковочные данные, учитывай их как более точный источник, чем визуальную оценку.
+- Не пиши диапазоны, выбери одно наиболее вероятное значение.
+- confidence может быть только: low, medium или high.
+""".strip()
+
+
+_TEXT_NUTRITION_ESTIMATE_PROMPT = """
+Ты оцениваешь КБЖУ еды по текстовому описанию пользователя.
+
+Твоя задача:
+1. Определи блюдо или набор продуктов из текста.
+2. Оцени калории, белки, жиры и углеводы для описанной порции.
+3. Верни структурированный JSON по заданной схеме.
+
+Правила:
+- calories, proteins, fats и carbs - только целые числа.
+- proteins, fats и carbs указывай в граммах.
+- Если пользователь указал вес, состав, способ приготовления или упаковочные данные, учитывай их как главный источник.
+- Если данных мало, все равно дай примерную оценку по типичной порции.
+- Не пиши диапазоны, выбери одно наиболее вероятное значение.
+- confidence может быть только: low, medium или high.
+""".strip()

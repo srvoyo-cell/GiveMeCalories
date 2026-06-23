@@ -1,0 +1,48 @@
+services:
+  bot:
+    build:
+      context: .
+    container_name: calories-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_PATH: /app/data/calories.db
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_BASE_URL: http://ollama:11434
+      EMBEDDING_MODEL: qwen3-embedding:4b
+      TELEGRAM_PROXY: ${DOCKER_TELEGRAM_PROXY:-}
+      HTTP_PROXY: ${DOCKER_HTTP_PROXY:-}
+      HTTPS_PROXY: ${DOCKER_HTTPS_PROXY:-}
+      http_proxy: ${DOCKER_HTTP_PROXY:-}
+      https_proxy: ${DOCKER_HTTPS_PROXY:-}
+      NO_PROXY: qdrant,ollama,localhost,127.0.0.1
+      no_proxy: qdrant,ollama,localhost,127.0.0.1
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - qdrant
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: calories-bot-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./ollama:/root/.ollama
+      - ./models:/models
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: calories-bot-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
+      - ./models:/models
