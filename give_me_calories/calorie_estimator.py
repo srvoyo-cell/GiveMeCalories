@@ -1,7 +1,9 @@
 import base64
 import json
 from typing import Any, cast
+from urllib.parse import urlsplit, urlunsplit
 
+import httpx
 from openai import AsyncOpenAI
 
 from give_me_calories.database import ProductRow
@@ -16,9 +18,11 @@ class CalorieEstimator:
         base_url: str | None = None,
     ) -> None:
         self._model = model
+        self._base_url = base_url.rstrip("/") if base_url else None
+        self._ollama_base_url = _ollama_base_url(self._base_url)
         self._client = AsyncOpenAI(
             api_key=api_key,
-            base_url=base_url or None,
+            base_url=self._base_url,
         )
 
     async def estimate_by_photo(
@@ -112,6 +116,13 @@ class CalorieEstimator:
         response_format: dict[str, Any],
         max_tokens: int,
     ) -> str:
+        if self._ollama_base_url:
+            return await self._request_ollama_chat_json(
+                messages=messages,
+                response_format=response_format,
+                max_tokens=max_tokens,
+            )
+
         try:
             response = await self._client.chat.completions.create(
                 model=self._model,
@@ -137,6 +148,52 @@ class CalorieEstimator:
             raise RuntimeError("Модель вернула пустой ответ")
 
         return text
+
+    async def _request_ollama_chat_json(
+        self,
+        messages: list[dict[str, Any]],
+        response_format: dict[str, Any],
+        max_tokens: int,
+    ) -> str:
+        request_body: dict[str, Any] = {
+            "model": self._model,
+            "messages": _to_ollama_messages(messages),
+            "format": response_format["format"]["schema"],
+            "stream": False,
+            "think": False,
+            "options": {
+                "temperature": 0.1,
+                "num_predict": max_tokens,
+            },
+        }
+
+        async with httpx.AsyncClient(timeout=180) as client:
+            response = await client.post(
+                f"{self._ollama_base_url}/api/chat",
+                json=request_body,
+            )
+
+            if response.status_code in {400, 422}:
+                request_body.pop("think", None)
+                response = await client.post(
+                    f"{self._ollama_base_url}/api/chat",
+                    json=request_body,
+                )
+
+            response.raise_for_status()
+
+        data = response.json()
+        message = data.get("message")
+
+        if not isinstance(message, dict):
+            raise RuntimeError("Ollama did not return a chat message")
+
+        content = str(message.get("content") or "").strip()
+
+        if not content:
+            raise RuntimeError("Модель вернула пустой ответ")
+
+        return content
 
 
 def _encode_image_to_data_url(image_bytes: bytes, mime_type: str = "image/jpeg") -> str:
@@ -166,6 +223,68 @@ def _to_chat_content(content: list[dict[str, str]]) -> list[dict[str, Any]]:
             )
 
     return chat_content
+
+
+def _to_ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ollama_messages: list[dict[str, Any]] = []
+
+    for message in messages:
+        content = message["content"]
+        text_parts: list[str] = []
+        images: list[str] = []
+
+        if isinstance(content, str):
+            text_parts.append(content)
+        elif isinstance(content, list):
+            for item in content:
+                if item.get("type") == "text":
+                    text_parts.append(str(item.get("text") or ""))
+                elif item.get("type") == "image_url":
+                    image_url = item.get("image_url")
+
+                    if isinstance(image_url, dict):
+                        url = str(image_url.get("url") or "")
+                    else:
+                        url = str(image_url or "")
+
+                    images.append(_strip_data_url(url))
+
+        ollama_message: dict[str, Any] = {
+            "role": message.get("role", "user"),
+            "content": "\n\n".join(part for part in text_parts if part).strip(),
+        }
+
+        if images:
+            ollama_message["images"] = images
+
+        ollama_messages.append(ollama_message)
+
+    return ollama_messages
+
+
+def _strip_data_url(value: str) -> str:
+    if "," in value:
+        return value.split(",", 1)[1]
+
+    return value
+
+
+def _ollama_base_url(base_url: str | None) -> str | None:
+    if not base_url:
+        return None
+
+    parsed = urlsplit(base_url)
+    hostname = parsed.hostname or ""
+
+    if hostname != "ollama" and parsed.port != 11434:
+        return None
+
+    path = parsed.path.rstrip("/")
+
+    if path.endswith("/v1"):
+        path = path[:-3].rstrip("/")
+
+    return urlunsplit((parsed.scheme, parsed.netloc, path, "", "")).rstrip("/")
 
 
 def _to_chat_response_format(response_format: dict[str, Any]) -> dict[str, Any]:
