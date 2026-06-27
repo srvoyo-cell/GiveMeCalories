@@ -16,6 +16,7 @@ class Settings:
     embedding_model: str
     host: str
     port: int
+    log_level: str
 
 
 def load_settings() -> Settings:
@@ -32,4 +33,5 @@ def load_settings() -> Settings:
         embedding_model=os.getenv("EMBEDDING_MODEL", "qwen3-embedding:4b"),
         host=os.getenv("HOST", "127.0.0.1"),
         port=int(os.getenv("PORT", "8000")),
+        log_level=os.getenv("LOG_LEVEL", "INFO"),
     )
