@@ -14,4 +14,4 @@ COPY main.py ./
 
 RUN uv sync --frozen --no-dev
 
-CMD ["uv", "run", "give-me-calories"]
+CMD ["uv", "run", "--no-sync", "give-me-calories"]

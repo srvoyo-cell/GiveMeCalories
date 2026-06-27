@@ -133,6 +133,16 @@ class ProductSearch:
                     "input": text,
                 },
             )
+
+            if response.status_code == 404:
+                response = await client.post(
+                    f"{self._ollama_base_url}/api/embeddings",
+                    json={
+                        "model": self._embedding_model,
+                        "prompt": text,
+                    },
+                )
+
             response.raise_for_status()
 
         data = response.json()

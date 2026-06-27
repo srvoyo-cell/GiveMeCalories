@@ -58,33 +58,18 @@ class CalorieEstimator:
         )
 
     async def parse_user_product(self, product_description: str) -> dict[str, Any]:
-        response = await self._client.responses.create(
-            model=self._model,
-            input=cast(
-                Any,
-                [
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "input_text",
-                                "text": _build_product_parse_prompt(product_description),
-                            }
-                        ],
-                    }
-                ],
-            ),
-            text=cast(Any, _PRODUCT_RESPONSE_FORMAT),
-            temperature=0.1,
-            max_output_tokens=400,
+        text = await self._request_chat_json(
+            messages=[
+                {
+                    "role": "user",
+                    "content": _build_product_parse_prompt(product_description),
+                }
+            ],
+            response_format=_PRODUCT_RESPONSE_FORMAT,
+            max_tokens=400,
         )
 
-        text = response.output_text
-
-        if not text:
-            raise RuntimeError("Модель вернула пустой ответ")
-
-        data = json.loads(text)
+        data = _loads_json_object(text)
 
         return {
             "name": str(data["name"]),
@@ -98,28 +83,18 @@ class CalorieEstimator:
         }
 
     async def _request_estimate(self, content: list[dict[str, str]]) -> dict[str, Any]:
-        response = await self._client.responses.create(
-            model=self._model,
-            input=cast(
-                Any,
-                [
-                    {
-                        "role": "user",
-                        "content": content,
-                    }
-                ],
-            ),
-            text=cast(Any, _NUTRITION_RESPONSE_FORMAT),
-            temperature=0.1,
-            max_output_tokens=500,
+        text = await self._request_chat_json(
+            messages=[
+                {
+                    "role": "user",
+                    "content": _to_chat_content(content),
+                }
+            ],
+            response_format=_NUTRITION_RESPONSE_FORMAT,
+            max_tokens=500,
         )
 
-        text = response.output_text
-
-        if not text:
-            raise RuntimeError("Модель вернула пустой ответ")
-
-        data = json.loads(text)
+        data = _loads_json_object(text)
 
         return {
             "dish_name": str(data["dish_name"]),
@@ -131,10 +106,134 @@ class CalorieEstimator:
             "confidence": str(data["confidence"]),
         }
 
+    async def _request_chat_json(
+        self,
+        messages: list[dict[str, Any]],
+        response_format: dict[str, Any],
+        max_tokens: int,
+    ) -> str:
+        try:
+            response = await self._client.chat.completions.create(
+                model=self._model,
+                messages=cast(Any, messages),
+                response_format=cast(Any, _to_chat_response_format(response_format)),
+                temperature=0.1,
+                max_tokens=max_tokens,
+            )
+        except Exception as exc:
+            if getattr(exc, "status_code", None) not in {400, 404, 422}:
+                raise
+
+            response = await self._client.chat.completions.create(
+                model=self._model,
+                messages=cast(Any, _add_plain_json_instruction(messages, response_format)),
+                temperature=0.1,
+                max_tokens=max_tokens,
+            )
+
+        text = response.choices[0].message.content
+
+        if not text:
+            raise RuntimeError("Модель вернула пустой ответ")
+
+        return text
+
 
 def _encode_image_to_data_url(image_bytes: bytes, mime_type: str = "image/jpeg") -> str:
     encoded = base64.b64encode(image_bytes).decode("utf-8")
     return f"data:{mime_type};base64,{encoded}"
+
+
+def _to_chat_content(content: list[dict[str, str]]) -> list[dict[str, Any]]:
+    chat_content = []
+
+    for item in content:
+        if item["type"] == "input_text":
+            chat_content.append(
+                {
+                    "type": "text",
+                    "text": item["text"],
+                }
+            )
+        elif item["type"] == "input_image":
+            chat_content.append(
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": item["image_url"],
+                    },
+                }
+            )
+
+    return chat_content
+
+
+def _to_chat_response_format(response_format: dict[str, Any]) -> dict[str, Any]:
+    format_config = response_format["format"]
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": format_config["name"],
+            "strict": format_config["strict"],
+            "schema": format_config["schema"],
+        },
+    }
+
+
+def _add_plain_json_instruction(
+    messages: list[dict[str, Any]],
+    response_format: dict[str, Any],
+) -> list[dict[str, Any]]:
+    schema = response_format["format"]["schema"]
+    instruction = (
+        "\n\nВерни только валидный JSON без Markdown и пояснений. "
+        f"JSON должен соответствовать этой схеме: {json.dumps(schema, ensure_ascii=False)}"
+    )
+    updated_messages = [dict(message) for message in messages]
+    last_message = dict(updated_messages[-1])
+    content = last_message["content"]
+
+    if isinstance(content, str):
+        last_message["content"] = content + instruction
+    elif isinstance(content, list) and content:
+        updated_content = [dict(item) for item in content]
+        first_text = next((item for item in updated_content if item.get("type") == "text"), None)
+
+        if first_text is None:
+            updated_content.insert(0, {"type": "text", "text": instruction.strip()})
+        else:
+            first_text["text"] = str(first_text["text"]) + instruction
+
+        last_message["content"] = updated_content
+
+    updated_messages[-1] = last_message
+    return updated_messages
+
+
+def _loads_json_object(text: str) -> dict[str, Any]:
+    cleaned = text.strip()
+
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`").strip()
+
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:].strip()
+
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+
+        if start == -1 or end == -1 or end <= start:
+            raise
+
+        data = json.loads(cleaned[start : end + 1])
+
+    if not isinstance(data, dict):
+        raise RuntimeError("Модель вернула JSON не в формате объекта")
+
+    return data
 
 
 def _build_photo_prompt(

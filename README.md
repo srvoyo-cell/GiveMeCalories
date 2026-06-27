@@ -31,6 +31,14 @@ EMBEDDING_MODEL=qwen3-embedding:4b
 
 `OPENAI_API_KEY` нужен для оценки блюд и разбора личных продуктов. Без него сайт откроется, но AI-действия вернут подсказку добавить ключ.
 
+Для локального Ollama при запуске без Docker можно указать:
+
+```env
+OPENAI_API_KEY=ollama
+OPENAI_BASE_URL=http://localhost:11434/v1
+OPENAI_MODEL=gemma4:12b
+```
+
 ## Запуск
 
 ```bash
@@ -56,6 +64,8 @@ docker compose up -d --build
 ```
 
 Сайт будет доступен на `http://127.0.0.1:8000`. В docker-режиме база SQLite хранится в `./data/calories.db`, Qdrant доступен приложению как `http://qdrant:6333`, Ollama - как `http://ollama:11434`.
+
+Обычный `docker-compose.yml` сам переопределяет `OPENAI_BASE_URL` на `http://ollama:11434/v1`, потому что `localhost` внутри web-контейнера указывает не на Ollama, а на сам web-контейнер.
 
 Запуск всех сервисов в host network mode:
 
