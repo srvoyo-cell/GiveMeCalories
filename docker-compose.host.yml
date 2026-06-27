@@ -1,18 +1,19 @@
 services:
-  bot:
+  web:
     build:
       context: .
-    container_name: calories-bot-host
+    container_name: give-me-calories-web-host
     restart: unless-stopped
     network_mode: host
     env_file:
       - .env
     environment:
       DB_PATH: /app/data/calories.db
+      HOST: 0.0.0.0
+      PORT: 8000
       QDRANT_URL: http://localhost:6333
       OLLAMA_BASE_URL: http://localhost:11434
       EMBEDDING_MODEL: qwen3-embedding:4b
-      TELEGRAM_PROXY: ${DOCKER_TELEGRAM_PROXY:-}
       HTTP_PROXY: ${DOCKER_HTTP_PROXY:-}
       HTTPS_PROXY: ${DOCKER_HTTPS_PROXY:-}
       http_proxy: ${DOCKER_HTTP_PROXY:-}
@@ -27,7 +28,7 @@ services:
 
   ollama:
     image: ollama/ollama:latest
-    container_name: calories-bot-ollama-host
+    container_name: give-me-calories-ollama-host
     restart: unless-stopped
     network_mode: host
     volumes:
@@ -38,7 +39,7 @@ services:
 
   qdrant:
     image: qdrant/qdrant:latest
-    container_name: calories-bot-qdrant-host
+    container_name: give-me-calories-qdrant-host
     restart: unless-stopped
     network_mode: host
     volumes:

@@ -2,7 +2,7 @@ from typing import Any
 
 import httpx
 
-from calories_bot.database import ProductRepository, ProductRow
+from give_me_calories.database import ProductRepository, ProductRow
 
 
 class ProductSearch:

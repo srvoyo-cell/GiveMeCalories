@@ -9,9 +9,9 @@ WORKDIR /app
 RUN pip install --no-cache-dir uv
 
 COPY pyproject.toml uv.lock ./
-COPY calories_bot ./calories_bot
+COPY give_me_calories ./give_me_calories
 COPY main.py ./
 
 RUN uv sync --frozen --no-dev
 
-CMD ["uv", "run", "calories-bot"]
+CMD ["uv", "run", "give-me-calories"]

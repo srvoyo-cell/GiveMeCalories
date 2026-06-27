@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GiveMeCalories</title>
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero" aria-label="GiveMeCalories">
+        <div class="hero__media" aria-hidden="true"></div>
+        <div class="hero__shade" aria-hidden="true"></div>
+        <div class="hero__content">
+          <p class="eyebrow">AI nutrition diary</p>
+          <h1>GiveMeCalories</h1>
+          <p class="hero__copy">
+            Дневник КБЖУ по фото и описанию еды с личной базой продуктов.
+          </p>
+          <div class="hero__stats" aria-label="Итоги за сегодня">
+            <div>
+              <span id="todayCalories">0</span>
+              <small>ккал</small>
+            </div>
+            <div>
+              <span id="todayProteins">0</span>
+              <small>белки</small>
+            </div>
+            <div>
+              <span id="todayFats">0</span>
+              <small>жиры</small>
+            </div>
+            <div>
+              <span id="todayCarbs">0</span>
+              <small>углеводы</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Дневник питания">
+        <div class="panel panel--primary">
+          <div class="panel__heading">
+            <div>
+              <p class="eyebrow">Новая запись</p>
+              <h2>Оценка блюда</h2>
+            </div>
+            <button class="ghost-button" id="clearMealButton" type="button" title="Очистить форму">
+              Очистить
+            </button>
+          </div>
+
+          <form class="meal-form" id="mealForm">
+            <label class="field">
+              <span>Описание</span>
+              <textarea
+                id="mealDescription"
+                rows="6"
+                placeholder="Гречка 200 г, куриная грудка 120 г, салат без масла"
+              ></textarea>
+            </label>
+
+            <label class="upload" id="uploadDropzone">
+              <input id="mealPhoto" type="file" accept="image/*" />
+              <span class="upload__icon" aria-hidden="true">+</span>
+              <span>
+                <strong id="uploadTitle">Добавить фото</strong>
+                <small id="uploadMeta">JPG, PNG или WebP до 10 МБ</small>
+              </span>
+            </label>
+
+            <button class="primary-button" id="estimateButton" type="submit">
+              Оценить КБЖУ
+            </button>
+          </form>
+
+          <article class="result" id="resultCard" hidden>
+            <div>
+              <p class="eyebrow">Результат</p>
+              <h3 id="resultDish">-</h3>
+              <p id="resultDescription"></p>
+            </div>
+            <div class="macro-grid">
+              <div><strong id="resultCalories">0</strong><span>ккал</span></div>
+              <div><strong id="resultProteins">0</strong><span>Б</span></div>
+              <div><strong id="resultFats">0</strong><span>Ж</span></div>
+              <div><strong id="resultCarbs">0</strong><span>У</span></div>
+            </div>
+          </article>
+        </div>
+
+        <aside class="panel">
+          <div class="panel__heading">
+            <div>
+              <p class="eyebrow">Сегодня</p>
+              <h2>Сводка</h2>
+            </div>
+            <button class="ghost-button" id="resetTodayButton" type="button" title="Сбросить день">
+              Сбросить
+            </button>
+          </div>
+          <div class="summary-grid">
+            <div><strong id="summaryCalories">0</strong><span>ккал</span></div>
+            <div><strong id="summaryProteins">0</strong><span>белки</span></div>
+            <div><strong id="summaryFats">0</strong><span>жиры</span></div>
+            <div><strong id="summaryCarbs">0</strong><span>углеводы</span></div>
+          </div>
+          <div class="total-line">
+            <span>Всего в дневнике</span>
+            <strong id="totalCalories">0 ккал</strong>
+          </div>
+        </aside>
+      </section>
+
+      <section class="lower-grid" aria-label="История и продукты">
+        <section class="panel">
+          <div class="panel__heading">
+            <div>
+              <p class="eyebrow">История</p>
+              <h2>Последние блюда</h2>
+            </div>
+          </div>
+          <div class="list" id="mealsList"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel__heading">
+            <div>
+              <p class="eyebrow">Личная база</p>
+              <h2>Продукты</h2>
+            </div>
+          </div>
+          <form class="product-form" id="productForm">
+            <label class="field">
+              <span>Продукт</span>
+              <textarea
+                id="productDescription"
+                rows="3"
+                placeholder="Протеин Maxler, 1 порция 30 г: 120 ккал, Б 24, Ж 2, У 3"
+              ></textarea>
+            </label>
+            <button class="secondary-button" id="productButton" type="submit">
+              Сохранить продукт
+            </button>
+          </form>
+          <div class="list products-list" id="productsList"></div>
+        </section>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="/assets/app.js" defer></script>
+  </body>
+</html>

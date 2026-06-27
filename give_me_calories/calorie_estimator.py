@@ -4,8 +4,8 @@ from typing import Any, cast
 
 from openai import AsyncOpenAI
 
-from calories_bot.database import ProductRow
-from calories_bot.product_search import product_to_document
+from give_me_calories.database import ProductRow
+from give_me_calories.product_search import product_to_document
 
 
 class CalorieEstimator:

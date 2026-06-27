@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-import hashlib
 from typing import Any, TypedDict
 
 import aiosqlite
@@ -33,15 +32,6 @@ class ProductRow(TypedDict):
     notes: str | None
     created_at: str
     updated_at: str
-
-
-class AccessKeyRow(TypedDict):
-    id: int
-    label: str | None
-    created_at: str
-    used_by_user_id: int | None
-    used_at: str | None
-    revoked_at: str | None
 
 
 class MealRepository:
@@ -468,113 +458,3 @@ def _product_from_row(row: Any) -> ProductRow:
         "created_at": str(row[9]),
         "updated_at": str(row[10]),
     }
-
-
-class AccessRepository:
-    def __init__(self, db_path: str) -> None:
-        self._db_path = db_path
-
-    async def init(self) -> None:
-        async with aiosqlite.connect(self._db_path) as conn:
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS pass_keys (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    key_hash TEXT NOT NULL UNIQUE,
-                    label TEXT,
-                    created_at TEXT NOT NULL,
-                    used_by_user_id INTEGER,
-                    used_at TEXT,
-                    revoked_at TEXT
-                )
-                """
-            )
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS authorized_users (
-                    user_id INTEGER PRIMARY KEY,
-                    username TEXT,
-                    pass_key_id INTEGER,
-                    authorized_at TEXT NOT NULL
-                )
-                """
-            )
-            await conn.commit()
-
-    async def is_authorized(self, user_id: int) -> bool:
-        async with aiosqlite.connect(self._db_path) as conn:
-            cursor = await conn.execute(
-                """
-                SELECT 1
-                FROM authorized_users
-                WHERE user_id = ?
-                LIMIT 1
-                """,
-                (user_id,),
-            )
-            row = await cursor.fetchone()
-
-        return row is not None
-
-    async def authorize_with_key(
-        self,
-        user_id: int,
-        username: str | None,
-        pass_key: str,
-    ) -> bool:
-        key_hash = hash_pass_key(pass_key)
-        now = datetime.now(timezone.utc).isoformat()
-
-        async with aiosqlite.connect(self._db_path) as conn:
-            await conn.execute("BEGIN IMMEDIATE")
-            cursor = await conn.execute(
-                """
-                SELECT id
-                FROM pass_keys
-                WHERE key_hash = ?
-                  AND used_by_user_id IS NULL
-                  AND revoked_at IS NULL
-                LIMIT 1
-                """,
-                (key_hash,),
-            )
-            row = await cursor.fetchone()
-
-            if row is None:
-                await conn.rollback()
-                return False
-
-            pass_key_id = int(row[0])
-            await conn.execute(
-                """
-                UPDATE pass_keys
-                SET used_by_user_id = ?,
-                    used_at = ?
-                WHERE id = ?
-                """,
-                (user_id, now, pass_key_id),
-            )
-            await conn.execute(
-                """
-                INSERT INTO authorized_users (
-                    user_id,
-                    username,
-                    pass_key_id,
-                    authorized_at
-                )
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(user_id) DO UPDATE SET
-                    username = excluded.username,
-                    pass_key_id = excluded.pass_key_id,
-                    authorized_at = excluded.authorized_at
-                """,
-                (user_id, username, pass_key_id, now),
-            )
-            await conn.commit()
-
-        return True
-
-
-def hash_pass_key(pass_key: str) -> str:
-    normalized = pass_key.strip()
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
