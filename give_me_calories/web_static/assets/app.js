@@ -80,7 +80,7 @@ elements.productForm.addEventListener("submit", async (event) => {
 
     elements.productDescription.value = "";
     renderDashboard(data.dashboard);
-    showToast("Продукт сохранен.");
+    showToast("Продукт сохранён.");
   } catch (error) {
     showToast(error.message);
   } finally {
@@ -89,7 +89,7 @@ elements.productForm.addEventListener("submit", async (event) => {
 });
 
 elements.resetTodayButton.addEventListener("click", async () => {
-  setBusy(elements.resetTodayButton, true, "...");
+  elements.resetTodayButton.disabled = true;
 
   try {
     const data = await requestJSON("/api/reset-today", { method: "POST" });
@@ -98,7 +98,7 @@ elements.resetTodayButton.addEventListener("click", async () => {
   } catch (error) {
     showToast(error.message);
   } finally {
-    setBusy(elements.resetTodayButton, false, "Сбросить");
+    elements.resetTodayButton.disabled = false;
   }
 });
 
@@ -144,7 +144,7 @@ elements.productsList.addEventListener("click", async (event) => {
       method: "DELETE",
     });
     renderDashboard(data.dashboard);
-    showToast(data.deleted ? "Продукт удален." : "Продукт уже удален.");
+    showToast(data.deleted ? "Продукт удалён." : "Продукт уже удалён.");
   } catch (error) {
     showToast(error.message);
     button.disabled = false;
@@ -190,7 +190,7 @@ function renderEstimate(estimate) {
 
 function renderMeals(meals) {
   if (!meals.length) {
-    elements.mealsList.innerHTML = `<div class="empty-state">Записей пока нет.</div>`;
+    elements.mealsList.innerHTML = `<div class="empty-state">Сегодня здесь появятся блюда.</div>`;
     return;
   }
 
@@ -212,7 +212,7 @@ function renderMeals(meals) {
 
 function renderProducts(products) {
   if (!products.length) {
-    elements.productsList.innerHTML = `<div class="empty-state">Личная база пустая.</div>`;
+    elements.productsList.innerHTML = `<div class="empty-state">Сохранённые продукты появятся здесь.</div>`;
     return;
   }
 
@@ -225,7 +225,7 @@ function renderProducts(products) {
             <h3>${escapeHTML(product.name)}</h3>
             <p>${escapeHTML(product.serving)} · ${product.calories} ккал · Б ${product.proteins} · Ж ${product.fats} · У ${product.carbs}${notes}</p>
           </div>
-          <button class="delete-button" type="button" data-delete-product="${product.id}" title="Удалить продукт">x</button>
+          <button class="delete-button" type="button" data-delete-product="${product.id}" aria-label="Удалить продукт" title="Удалить продукт">×</button>
         </article>
       `;
     })

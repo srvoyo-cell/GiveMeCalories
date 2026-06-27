@@ -8,54 +8,53 @@
   </head>
   <body>
     <main class="app-shell">
-      <section class="hero" aria-label="GiveMeCalories">
-        <div class="hero__media" aria-hidden="true"></div>
-        <div class="hero__shade" aria-hidden="true"></div>
-        <div class="hero__content">
-          <p class="eyebrow">AI nutrition diary</p>
-          <h1>GiveMeCalories</h1>
-          <p class="hero__copy">
-            Дневник КБЖУ по фото и описанию еды с личной базой продуктов.
-          </p>
-          <div class="hero__stats" aria-label="Итоги за сегодня">
-            <div>
-              <span id="todayCalories">0</span>
-              <small>ккал</small>
-            </div>
-            <div>
-              <span id="todayProteins">0</span>
-              <small>белки</small>
-            </div>
-            <div>
-              <span id="todayFats">0</span>
-              <small>жиры</small>
-            </div>
-            <div>
-              <span id="todayCarbs">0</span>
-              <small>углеводы</small>
-            </div>
+      <header class="topbar" aria-label="GiveMeCalories">
+        <a class="brand" href="/" aria-label="GiveMeCalories">
+          <span class="brand__mark" aria-hidden="true">G</span>
+          <span>
+            <strong>GiveMeCalories</strong>
+            <small>Дневник питания</small>
+          </span>
+        </a>
+
+        <div class="topbar__summary" aria-label="Итоги за сегодня">
+          <div>
+            <span id="todayCalories">0</span>
+            <small>ккал сегодня</small>
+          </div>
+          <div>
+            <span id="todayProteins">0</span>
+            <small>белки</small>
+          </div>
+          <div>
+            <span id="todayFats">0</span>
+            <small>жиры</small>
+          </div>
+          <div>
+            <span id="todayCarbs">0</span>
+            <small>углеводы</small>
           </div>
         </div>
-      </section>
+      </header>
 
-      <section class="workspace" aria-label="Дневник питания">
-        <div class="panel panel--primary">
+      <section class="dashboard">
+        <section class="panel panel--meal" aria-label="Новая запись">
           <div class="panel__heading">
             <div>
               <p class="eyebrow">Новая запись</p>
-              <h2>Оценка блюда</h2>
+              <h1>Оценка блюда</h1>
             </div>
-            <button class="ghost-button" id="clearMealButton" type="button" title="Очистить форму">
-              Очистить
+            <button class="icon-button" id="clearMealButton" type="button" aria-label="Очистить форму" title="Очистить">
+              <span aria-hidden="true">×</span>
             </button>
           </div>
 
           <form class="meal-form" id="mealForm">
             <label class="field">
-              <span>Описание</span>
+              <span>Описание блюда</span>
               <textarea
                 id="mealDescription"
-                rows="6"
+                rows="7"
                 placeholder="Гречка 200 г, куриная грудка 120 г, салат без масла"
               ></textarea>
             </label>
@@ -75,40 +74,56 @@
           </form>
 
           <article class="result" id="resultCard" hidden>
-            <div>
+            <div class="result__copy">
               <p class="eyebrow">Результат</p>
-              <h3 id="resultDish">-</h3>
+              <h2 id="resultDish">-</h2>
               <p id="resultDescription"></p>
             </div>
             <div class="macro-grid">
               <div><strong id="resultCalories">0</strong><span>ккал</span></div>
-              <div><strong id="resultProteins">0</strong><span>Б</span></div>
-              <div><strong id="resultFats">0</strong><span>Ж</span></div>
-              <div><strong id="resultCarbs">0</strong><span>У</span></div>
+              <div><strong id="resultProteins">0</strong><span>белки</span></div>
+              <div><strong id="resultFats">0</strong><span>жиры</span></div>
+              <div><strong id="resultCarbs">0</strong><span>углеводы</span></div>
             </div>
           </article>
-        </div>
+        </section>
 
-        <aside class="panel">
-          <div class="panel__heading">
-            <div>
-              <p class="eyebrow">Сегодня</p>
-              <h2>Сводка</h2>
+        <aside class="side-stack">
+          <section class="summary-card" aria-label="Сводка за сегодня">
+            <div class="summary-card__top">
+              <div>
+                <p class="eyebrow">Сегодня</p>
+                <h2>Сводка</h2>
+              </div>
+              <button class="icon-button" id="resetTodayButton" type="button" aria-label="Сбросить день" title="Сбросить день">
+                <span aria-hidden="true">↺</span>
+              </button>
             </div>
-            <button class="ghost-button" id="resetTodayButton" type="button" title="Сбросить день">
-              Сбросить
-            </button>
-          </div>
-          <div class="summary-grid">
-            <div><strong id="summaryCalories">0</strong><span>ккал</span></div>
-            <div><strong id="summaryProteins">0</strong><span>белки</span></div>
-            <div><strong id="summaryFats">0</strong><span>жиры</span></div>
-            <div><strong id="summaryCarbs">0</strong><span>углеводы</span></div>
-          </div>
-          <div class="total-line">
-            <span>Всего в дневнике</span>
-            <strong id="totalCalories">0 ккал</strong>
-          </div>
+
+            <div class="calorie-ring" aria-label="Калории за сегодня">
+              <strong id="summaryCalories">0</strong>
+              <span>ккал</span>
+            </div>
+
+            <div class="summary-grid">
+              <div><strong id="summaryProteins">0</strong><span>белки</span></div>
+              <div><strong id="summaryFats">0</strong><span>жиры</span></div>
+              <div><strong id="summaryCarbs">0</strong><span>углеводы</span></div>
+            </div>
+
+            <div class="total-line">
+              <span>Всего в дневнике</span>
+              <strong id="totalCalories">0 ккал</strong>
+            </div>
+          </section>
+
+          <section class="meal-photo-card" aria-label="Рацион">
+            <div class="meal-photo-card__image" aria-hidden="true"></div>
+            <div class="meal-photo-card__body">
+              <p class="eyebrow">Фокус</p>
+              <h2>Рацион дня</h2>
+            </div>
+          </section>
         </aside>
       </section>
 
@@ -132,10 +147,10 @@
           </div>
           <form class="product-form" id="productForm">
             <label class="field">
-              <span>Продукт</span>
+              <span>Описание продукта</span>
               <textarea
                 id="productDescription"
-                rows="3"
+                rows="4"
                 placeholder="Протеин Maxler, 1 порция 30 г: 120 ккал, Б 24, Ж 2, У 3"
               ></textarea>
             </label>
