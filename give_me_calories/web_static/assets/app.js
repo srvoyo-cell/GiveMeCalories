@@ -5,6 +5,7 @@ const state = {
 
 const elements = {
   mealForm: document.querySelector("#mealForm"),
+  currentDate: document.querySelector("#currentDate"),
   mealDescription: document.querySelector("#mealDescription"),
   mealPhoto: document.querySelector("#mealPhoto"),
   uploadTitle: document.querySelector("#uploadTitle"),
@@ -40,6 +41,7 @@ const summaryBindings = {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
+  renderCurrentDate();
   loadDashboard();
 });
 
@@ -266,7 +268,22 @@ function fileToDataURL(file) {
 
 function setBusy(button, isBusy, label) {
   button.disabled = isBusy;
-  button.textContent = label;
+  button.replaceChildren(document.createTextNode(label));
+
+  if (!isBusy && button.dataset.icon) {
+    const icon = document.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = button.dataset.icon;
+    button.append(icon);
+  }
+}
+
+function renderCurrentDate() {
+  elements.currentDate.textContent = new Intl.DateTimeFormat("ru-RU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
 }
 
 function showToast(message) {

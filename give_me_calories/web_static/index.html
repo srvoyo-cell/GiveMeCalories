@@ -17,6 +17,11 @@
           </span>
         </a>
 
+        <div class="topbar__meta" aria-label="Статус">
+          <span id="currentDate">Сегодня</span>
+          <span>Локально</span>
+        </div>
+
         <div class="topbar__summary" aria-label="Итоги за сегодня">
           <div>
             <span id="todayCalories">0</span>
@@ -43,6 +48,7 @@
             <div>
               <p class="eyebrow">Новая запись</p>
               <h1>Оценка блюда</h1>
+              <p class="panel__lead">Фото, текст и личные продукты в одном расчёте.</p>
             </div>
             <button class="icon-button" id="clearMealButton" type="button" aria-label="Очистить форму" title="Очистить">
               <span aria-hidden="true">×</span>
@@ -68,8 +74,9 @@
               </span>
             </label>
 
-            <button class="primary-button" id="estimateButton" type="submit">
-              Оценить КБЖУ
+            <button class="primary-button" id="estimateButton" type="submit" data-icon="→">
+              <span>Оценить КБЖУ</span>
+              <span aria-hidden="true">→</span>
             </button>
           </form>
 
@@ -122,6 +129,12 @@
             <div class="meal-photo-card__body">
               <p class="eyebrow">Фокус</p>
               <h2>Рацион дня</h2>
+              <div class="meal-photo-card__chips" aria-label="Макроэлементы">
+                <span>Ккал</span>
+                <span>Белки</span>
+                <span>Жиры</span>
+                <span>Углеводы</span>
+              </div>
             </div>
           </section>
         </aside>
@@ -154,8 +167,9 @@
                 placeholder="Протеин Maxler, 1 порция 30 г: 120 ккал, Б 24, Ж 2, У 3"
               ></textarea>
             </label>
-            <button class="secondary-button" id="productButton" type="submit">
-              Сохранить продукт
+            <button class="secondary-button" id="productButton" type="submit" data-icon="+">
+              <span>Сохранить продукт</span>
+              <span aria-hidden="true">+</span>
             </button>
           </form>
           <div class="list products-list" id="productsList"></div>
