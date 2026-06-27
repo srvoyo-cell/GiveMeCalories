@@ -56,8 +56,6 @@ docker compose up -d --build
 
 Сайт будет доступен на `http://127.0.0.1:8000`. В docker-режиме база SQLite хранится в `./data/calories.db`, Qdrant доступен приложению как `http://qdrant:6333`, Ollama - как `http://ollama:11434`.
 
-Если для OpenAI нужен proxy в Docker, задайте `DOCKER_HTTP_PROXY` или `DOCKER_HTTPS_PROXY` адресом, доступным из контейнера.
-
 Запуск всех сервисов в host network mode:
 
 ```bash
